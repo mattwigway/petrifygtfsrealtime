@@ -12,6 +12,7 @@ Imports:
     cli,
     data.table,
     dplyr,
+    ggplot2,
     glue,
     gtfsrealtime,
     gtfstools,
