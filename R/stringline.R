@@ -13,6 +13,9 @@ get_global_stop_sequences = function(gtfs, patterns, routeid, directionid) {
   relevant_stop_times[, .(stop_number = max(stop_number)), by = stop_id]
 }
 
+#' Make stringline plots from GTFS (static or petrified). Patterns argument generated from
+#' gtfstools::get_stop_times_patterns
+#' @export
 stringline = function(gtfs, patterns, routeid, directionid, show_trip_ids = FALSE) {
   global_stop_sequences = get_global_stop_sequences(gtfs, patterns, routeid, directionid)
   trips = gtfs$trips[route_id == routeid & direction_id == directionid, ]
