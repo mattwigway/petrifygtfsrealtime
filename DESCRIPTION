@@ -23,3 +23,7 @@ Imports:
 Config/Needs/website: rmarkdown
 Config/roxygen2/version: 8.0.0
 RoxygenNote: 8.0.0
+Suggests: 
+    ggspatial,
+    r5r,
+    sf
