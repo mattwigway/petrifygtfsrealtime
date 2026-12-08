@@ -14,16 +14,11 @@ knitr::opts_chunk$set(
 ```{r setup}
 library(gtfsrealtime)
 library(gtfstools)
-library(lubridate)
-library(purrr)
-library(stringr)
 library(data.table)
-library(ggunc)
 library(r5r)
 library(sf)
 library(ggspatial)
 library(petrifygtfsrt)
-devtools::load_all()
 ```
 
 ## Read data
