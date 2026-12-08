@@ -2,6 +2,8 @@
 title: "petrify"
 ---
 
+In this vignette, we will read a day of [GoTriangle](https://gotriangle.org/) vehicle positions and turn it into GTFS, then use it to make isochrones. I have chosen 2026-04-01 as the date, as it was a date when heavy traffic on NC 54 caused significant delays for GoTriangle routes 800, 805, and CRX; it should not be viewed as the typical experience.
+
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
@@ -18,7 +20,11 @@ library(stringr)
 library(data.table)
 library(tidyverse)
 library(ggunc)
-library(petrifygtfsrealtime)
+library(r5r)
+library(sf)
+library(ggspatial)
+library(petrifygtfsrt)
+devtools::load_all()
 ```
 
 ## Read data
@@ -26,32 +32,20 @@ library(petrifygtfsrealtime)
 ### Read static GTFS
 
 ```{r}
-static = read_gtfs(Sys.getenv("GTFS_PATH"))
+static = read_gtfs(system.file(
+  "gtfs/gotriangle-static.zip",
+  package = "petrifygtfsrt"
+))
 ```
 
 ### Read realtime data
 
-Data are saved with filenames in UTC, figure out what files we need for a day in local time.
-
 ```{r}
-start = ymd_hms("2026-06-02 03:00:00", tz = "America/Los_Angeles")
-
-start_utc = with_tz(start, "Etc/UTC")
-end_utc = start_utc + period(1, "day")
-
-rt_files = map(seq(start_utc, end_utc, by="day"), function (date) {
-  path = file.path(Sys.getenv("GTFS_RT_PATH"), format(date, "%Y/%m/%d"), "vehicle-positions")
-  stopifnot(dir.exists(path))
-  candidates = list.files(path, full.names = TRUE)
-
-  # get the date-time from the filename
-  dates = lubridate::ymd_hms(str_extract(candidates, "[0-9]{14}"))
-
-  return(candidates[dates >= start_utc & dates <= end_utc])
-}) |> unlist()
-
-realtime = map(rt_files, \(x) read_gtfsrt_positions(x, "America/Los_Angeles")) |>
-  rbindlist()
+realtime = read_gtfsrt_positions(
+  system.file("gtfs/gotriangle-20260401.zip", package = "petrifygtfsrt"),
+  "America/New_York"
+) |>
+  data.table()
 ```
 
 ## Remove duplicates
@@ -59,7 +53,7 @@ realtime = map(rt_files, \(x) read_gtfsrt_positions(x, "America/Los_Angeles")) |
 The same position update may appear in multiple files. Fix.
 
 ```{r}
-realtime = realtime[,.SD[1], by=.(vehicle_id, timestamp)]
+realtime = realtime[, .SD[1], by = .(vehicle_id, timestamp)]
 ```
 
 ## Petrify GTFS
@@ -67,21 +61,105 @@ realtime = realtime[,.SD[1], by=.(vehicle_id, timestamp)]
 This is the core function of the package.
 
 ```{r}
-p = petrify(realtime, static)
+petrified = petrify(realtime, static)
 ```
 
 ## Stringline plots
 
 A [stringline plot](https://pvibien.com/stringline.htm) is a very useful tool for debugging the output. Here, we make a plot for the LA Metro 720 to make sure it looks as expected. These plots are dense, so it is often useful to save as a PDF for ability to pan and zoom.
 
+TODO: Investigate why the 8:30 trip ends at Woodcroft.
+
 ```{r}
-patterns = gtfstools::get_stop_times_patterns(p)
-stringline(p, patterns, "720-13196", directionid = 0)
-ggsave("720.pdf", width=8, height=14)
+patterns = gtfstools::get_stop_times_patterns(petrified)
+stringline(petrified, patterns, "3542", directionid = 0)
+ggsave("805.pdf", width = 8, height = 8)
 ```
 
-## Write GTFS for further analysis
+## Isochrones
+
+We can compare the as-scheduled isochrone with the as-operated isochrone. The stringline plot shows that significant delays accumulated going eastbound on NC 54 at around 16:30. So we will make an isochrone for leaving UNC campus between 16:00 and 17:00.
+
+### Scheduled
+
+We will use r5r for the isochrone. It expects all the relevant files to be in single directory.
 
 ```{r}
-write_gtfs(p, "la_metro_test.zip")
+scheduled_dir = tempfile()
+dir.create(scheduled_dir)
+
+file.copy(
+  system.file("gtfs/gotriangle-static.zip", package = "petrifygtfsrt"),
+  scheduled_dir
+)
+file.copy(
+  system.file("orange_durham.osm.pbf", package = "petrifygtfsrt"),
+  scheduled_dir
+)
+```
+
+```{r}
+scheduled = build_network(scheduled_dir)
+```
+
+```{r}
+unc = data.frame(id = "UNC", lat = 35.9127, lon = -79.05024) |>
+  st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+scheduled_iso = isochrone(
+  r5r_network = scheduled,
+  origins = unc,
+  mode = "TRANSIT",
+  cutoffs = c(60),
+  departure_datetime = as.POSIXct("2026-04-01 16:00:00"),
+  time_window = 60
+)
+```
+
+### Operated
+
+```{r}
+actual_dir = tempfile()
+dir.create(actual_dir)
+
+file.copy(
+  system.file("orange_durham.osm.pbf", package = "petrifygtfsrt"),
+  actual_dir
+)
+
+# save our petrified feed in GTFS format
+write_gtfs(petrified, file.path(actual_dir, "actual.zip"))
+```
+
+```{r}
+actual = build_network(actual_dir)
+```
+
+```{r}
+actual_iso = isochrone(
+  r5r_network = actual,
+  origins = unc,
+  mode = "TRANSIT",
+  cutoffs = c(60),
+  departure_datetime = as.POSIXct("2026-04-01 16:00:00"),
+  time_window = 60
+)
+```
+
+### Result
+
+The map below shows significant access loss primarily east of UNC along NC 54, which experienced heavy traffic congestion at this time. Note that we are making two critical assumptions here. First, whenever we use a standard trip planning algorithm on GTFS built from realtime data, we are implicitly assuming that users will be able to perfectly forecast all present and future disruptions, and plan accordingly. Second, here we are using 50th percentile accessibility, which is equivalent to assuming people leave randomly. Most GoTriangle services run every 30 minutes, so people are mostly not leaving randomly but timing their departure to the schedule. In a scheduled analysis, we could solve this by setting a lower percentile of travel time, but with petrified GTFS, this would model people arriving just in time for when the bus actually arrives, not when it is scheduled to arrive.
+
+```{r}
+ggplot() +
+  annotation_map_tile(alpha = 0.5) +
+  layer_spatial(
+    rbind(
+      mutate(scheduled_iso, Type = "Scheduled"),
+      mutate(actual_iso, Type = "Actual")
+    ),
+    aes(fill = Type),
+    alpha = 0.5
+  ) +
+  layer_spatial(unc, color = "red")
 ```
