@@ -141,7 +141,9 @@ interpolate_stop_times = function(
     by = trip_id
   ]$V1
 
-  stopifnot(all(is.na(times[extrapolate_start, estimated_time])))
+  # if none needed to be extrapolated on a trip skip
+  extrapolate_start = extrapolate_start[is.na(times[extrapolate_start, estimated_time])]
+
   times[
     extrapolate_start,
     estimated_time := next_time -
@@ -152,7 +154,10 @@ interpolate_stop_times = function(
     .I[which.min(ifelse(!is.na(prev_lat) & is.na(next_lat), stop_sequence, Inf))],
     by = trip_id
   ]$V1
-  stopifnot(all(is.na(times[extrapolate_end, estimated_time])))
+
+  # if none needed to be extrapolated on a trip skip
+  extrapolate_end = extrapolate_end[is.na(times[extrapolate_end, estimated_time])]
+
   times[
     extrapolate_end,
     estimated_time := prev_time +
