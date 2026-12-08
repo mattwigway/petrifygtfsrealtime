@@ -21,12 +21,11 @@ stringline = function(gtfs, patterns, routeid, directionid, show_trip_ids = FALS
   stop_times = global_stop_sequences[stop_times, on = "stop_id"]
   stop_times[, time := to_datetime(arrival_time, lubridate::ymd("2026-01-01"))]
 
-  p = ggplot(stop_times, aes(x = reorder(stop_name, stop_number), y = time, group = trip_id)) +
+  p = ggplot(stop_times, aes(y = reorder(stop_name, stop_number), x = time, group = trip_id)) +
     geom_line(linewidth = 0.25) +
-    scale_y_datetime(labels = \(x) format(x, "%H:%M")) +
-    theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-    xlab("Stop") +
-    ylab("Time")
+    scale_x_datetime(labels = \(x) format(x, "%H:%M")) +
+    ylab("Stop") +
+    xlab("Time")
 
   if (show_trip_ids) {
     p = p +
