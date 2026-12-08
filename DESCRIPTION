@@ -27,5 +27,6 @@ RoxygenNote: 8.0.0
 Suggests: 
     ggspatial,
     r5r,
+    rJavaEnv,
     sf,
     testthat

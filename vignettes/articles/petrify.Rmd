@@ -20,6 +20,8 @@ library(sf)
 library(ggspatial)
 library(ggplot2)
 library(petrifygtfsrt)
+
+rJavaEnv::use_java(21)
 ```
 
 ## Read data
