@@ -18,6 +18,7 @@ library(data.table)
 library(r5r)
 library(sf)
 library(ggspatial)
+library(ggplot2)
 library(petrifygtfsrt)
 ```
 
