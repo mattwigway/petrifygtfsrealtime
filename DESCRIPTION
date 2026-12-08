@@ -26,4 +26,5 @@ RoxygenNote: 8.0.0
 Suggests: 
     ggspatial,
     r5r,
-    sf
+    sf,
+    testthat
