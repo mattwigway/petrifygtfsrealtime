@@ -3,6 +3,7 @@
 export(interpolate_stop_times)
 export(petrify)
 export(read_chunk)
+export(stringline)
 importFrom(data.table,data.table)
 importFrom(data.table,fcase)
 importFrom(data.table,rbindlist)
