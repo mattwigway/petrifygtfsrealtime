@@ -15,7 +15,7 @@ It is fairly common in the literature for people to do accessibility analysis, e
 To install, run
 
 ```r
-pak::pkg_install("github::mattwigway/petrifygtfs")
+pak::pkg_install("github::mattwigway/petrifygtfsrt")
 ```
 
 ## Usage
