@@ -12,6 +12,8 @@ knitr::opts_chunk$set(
 ```
 
 ```{r setup}
+rJavaEnv::use_java(21)
+
 library(gtfsrealtime)
 library(gtfstools)
 library(data.table)
@@ -20,8 +22,6 @@ library(sf)
 library(ggspatial)
 library(ggplot2)
 library(petrifygtfsrt)
-
-rJavaEnv::use_java(21)
 ```
 
 ## Read data
